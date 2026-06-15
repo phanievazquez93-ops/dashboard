@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Service Desk · Executive Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="data.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+:root{
+  --bg:#07090F;--sf:#0E131E;--sf2:#141D2B;--sf3:#1B2638;
+  --bd:rgba(255,255,255,0.06);--bd2:rgba(255,255,255,0.11);
+  --ac:#2563EB;--acl:#3B82F6;--acg:rgba(37,99,235,0.2);
+  --cy:#0891B2;--cyl:#06B6D4;
+  --gr:#059669;--grl:#10B981;
+  --yw:#D97706;--ywl:#F59E0B;
+  --rd:#DC2626;--rdl:#EF4444;
+  --pu:#7C3AED;--pul:#8B5CF6;
+  --tx:#F1F5F9;--tx2:#CBD5E1;--mu:#475569;--lb:#94A3B8;
+  --mono:'JetBrains Mono',monospace;--sans:'Inter',sans-serif;
+  --r:10px;--rs:6px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:13px;line-height:1.5;min-height:100vh;}
+a{color:var(--acl);text-decoration:none;}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--sf3);border-radius:3px;}
+
+/* ── HEADER ── */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 24px;border-bottom:1px solid var(--bd);
+  position:sticky;top:0;background:rgba(7,9,15,0.96);
+  backdrop-filter:blur(18px);z-index:300;gap:12px;flex-wrap:wrap;
+}
+.h-brand{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.h-logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--ac),var(--cy));
+  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;
+  box-shadow:0 0 16px var(--acg);}
+.h-title{font-size:13px;font-weight:700;letter-spacing:-0.02em;}
+.h-sub{font-size:9px;color:var(--mu);font-family:var(--mono);text-transform:uppercase;letter-spacing:.07em;}
+.h-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:var(--rs);
+  border:1px solid var(--bd2);background:var(--sf2);color:var(--tx2);cursor:pointer;
+  font-size:11px;font-weight:500;font-family:var(--sans);transition:all .18s;white-space:nowrap;}
+.btn:hover{background:var(--sf3);border-color:var(--acl);color:var(--tx);}
+.btn-primary{background:var(--ac);border-color:var(--ac);color:#fff;}
+.btn-primary:hover{background:#1d4ed8;border-color:#1d4ed8;}
+.badge{font-family:var(--mono);font-size:9px;padding:3px 9px;border-radius:99px;border:1px solid;}
+.b-week{color:var(--cyl);background:rgba(6,182,212,.07);border-color:rgba(6,182,212,.2);}
+.b-live{color:var(--grl);background:rgba(16,185,129,.07);border-color:rgba(16,185,129,.2);display:flex;align-items:center;gap:4px;}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--grl);animation:blink 2s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── NAV ── */
+nav{display:flex;border-bottom:1px solid var(--bd);background:var(--bg);overflow-x:auto;padding:0 24px;}
+nav::-webkit-scrollbar{height:0;}
+.tab{padding:10px 14px;font-size:11px;font-weight:500;color:var(--mu);cursor:pointer;
+  border-bottom:2px solid transparent;transition:all .15s;white-space:nowrap;
+  display:flex;align-items:center;gap:5px;user-select:none;}
+.tab:hover{color:var(--tx2);}
+.tab.active{color:var(--acl);border-bottom-color:var(--acl);}
+
+/* ── PAGES ── */
+.page{display:none;padding:20px 24px 60px;max-width:1700px;}
+.page.active{display:block;}
+
+/* ── EXECUTIVE MESSAGE BOX ── */
+.exec-msg-wrap{margin-bottom:20px;}
+.exec-msg-bar{
+  display:flex;align-items:center;gap:8px;padding:10px 14px;
+  background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);cursor:pointer;
+  transition:border-color .2s;
+}
+.exec-msg-bar:hover{border-color:var(--acl);}
+.exec-msg-preview{flex:1;font-size:11px;color:var(--mu);font-style:italic;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.exec-msg-preview.has-msg{color:var(--lb);font-style:normal;}
+.exec-msg-editor{display:none;padding:12px 14px;background:var(--sf);border:1px solid var(--acl);border-radius:var(--r);margin-top:4px;}
+.exec-msg-editor.open{display:block;}
+.exec-msg-editor textarea{
+  width:100%;background:var(--sf2);border:1px solid var(--bd2);border-radius:var(--rs);
+  color:var(--tx);font-family:var(--sans);font-size:12px;padding:10px;resize:vertical;min-height:72px;
+  outline:none;line-height:1.6;
+}
+.exec-msg-editor textarea:focus{border-color:var(--acl);}
+.exec-msg-actions{display:flex;justify-content:space-between;align-items:center;margin-top:8px;}
+.exec-msg-author{font-size:10px;color:var(--mu);font-family:var(--mono);}
+
+/* ── SECTION LABEL ── */
+.sec{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--mu);
+  font-family:var(--mono);margin:24px 0 12px;display:flex;align-items:center;gap:8px;}
+.sec::after{content:'';flex:1;height:1px;background:var(--bd);}
+
+/* ── KPI GRID ── */
+.kg{display:grid;gap:10px;margin-bottom:14px;}
+.g4{grid-template-columns:repeat(4,1fr);}
+.g5{grid-template-columns:repeat(5,1fr);}
+.g3{grid-template-columns:repeat(3,1fr);}
+.g2{grid-template-columns:1fr 1fr;}
+.kpi{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);
+  padding:14px 16px;position:relative;overflow:hidden;transition:transform .15s,box-shadow .15s;}
+.kpi:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.3);}
+.kt{height:2px;position:absolute;top:0;left:0;right:0;}
+.kt-b{background:linear-gradient(90deg,var(--ac),var(--cy));}
+.kt-g{background:var(--grl);}  .kt-y{background:var(--ywl);}
+.kt-r{background:var(--rdl);}  .kt-c{background:var(--cyl);}
+.kt-p{background:var(--pul);}
+.kl{font-size:9px;text-transform:uppercase;letter-spacing:.09em;color:var(--mu);margin-bottom:6px;font-family:var(--mono);}
+.kv{font-family:var(--mono);font-size:24px;font-weight:600;line-height:1;margin-bottom:4px;color:var(--tx);}
+.km{font-size:10px;color:var(--mu);}
+.up{color:var(--grl);}.dn{color:var(--rdl);}.wn{color:var(--ywl);}
+
+/* ── CHART CARDS ── */
+.cg{display:grid;gap:12px;margin-bottom:12px;}
+.c21{grid-template-columns:2fr 1fr;} .c12{grid-template-columns:1fr 2fr;}
+.c2{grid-template-columns:1fr 1fr;}  .c3{grid-template-columns:1fr 1fr 1fr;}
+.c13{grid-template-columns:1fr 3fr;} .c31{grid-template-columns:3fr 1fr;}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:16px;}
+.ct{font-size:10px;font-weight:600;color:var(--lb);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px;}
+.cs{font-size:10px;color:var(--mu);margin-bottom:14px;}
+
+/* ── IMPORT ZONE ── */
+.import-zone{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;}
+.drop-area{
+  flex:1;min-width:220px;border:1.5px dashed var(--bd2);border-radius:var(--r);
+  padding:16px;text-align:center;cursor:pointer;transition:all .2s;
+  position:relative;background:var(--sf);
+}
+.drop-area:hover,.drop-area.dragover{border-color:var(--acl);background:rgba(37,99,235,.05);}
+.drop-icon{font-size:24px;margin-bottom:6px;opacity:.6;}
+.drop-title{font-size:11px;font-weight:600;color:var(--tx2);margin-bottom:2px;}
+.drop-sub{font-size:9px;color:var(--mu);}
+.drop-st{margin-top:6px;font-size:9px;font-family:var(--mono);color:var(--mu);}
+.drop-st.ok{color:var(--grl);} .drop-st.err{color:var(--rdl);}
+input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;}
+
+/* ── PROGRESS BARS ── */
+.prog{margin-bottom:10px;}
+.prog-hd{display:flex;justify-content:space-between;margin-bottom:3px;}
+.prog-lb{font-size:11px;color:var(--lb);}
+.prog-vl{font-family:var(--mono);font-size:11px;color:var(--tx);}
+.prog-tr{height:5px;background:rgba(255,255,255,.05);border-radius:3px;overflow:hidden;}
+.prog-fl{height:100%;border-radius:3px;transition:width 1s cubic-bezier(.4,0,.2,1);}
+
+/* ── TABLE ── */
+.tbl{width:100%;border-collapse:collapse;font-size:11px;}
+.tbl th{text-align:left;padding:7px 10px;font-family:var(--mono);font-size:9px;
+  text-transform:uppercase;letter-spacing:.07em;color:var(--mu);border-bottom:1px solid var(--bd);font-weight:400;}
+.tbl td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.02);color:var(--lb);}
+.tbl tr:hover td{background:rgba(255,255,255,.02);}
+.tbl td:first-child{color:var(--tx);font-weight:500;}
+.pill{display:inline-flex;align-items:center;gap:2px;padding:2px 7px;border-radius:99px;
+  font-family:var(--mono);font-size:9px;font-weight:600;}
+.pg{background:rgba(16,185,129,.1);color:var(--grl);}
+.py{background:rgba(245,158,11,.1);color:var(--ywl);}
+.pr{background:rgba(239,68,68,.1);color:var(--rdl);}
+.pb{background:rgba(59,130,246,.1);color:var(--acl);}
+.pp{background:rgba(139,92,246,.1);color:var(--pul);}
+.pc{background:rgba(6,182,212,.1);color:var(--cyl);}
+
+/* ═══════════════════════════════════════════
+   TEAM PAGE
+═══════════════════════════════════════════ */
+.team-layout{display:grid;grid-template-columns:260px 1fr;gap:14px;min-height:600px;}
+.member-list{display:flex;flex-direction:column;gap:5px;overflow-y:auto;max-height:80vh;padding-right:4px;}
+.mc{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:11px 13px;
+  cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:9px;}
+.mc:hover{border-color:rgba(59,130,246,.3);background:var(--sf2);}
+.mc.sel{border-color:var(--acl);background:rgba(37,99,235,.07);}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-weight:700;color:#fff;flex-shrink:0;}
+.av36{width:36px;height:36px;font-size:12px;}
+.av52{width:52px;height:52px;font-size:18px;}
+.mc-name{font-size:11px;font-weight:600;color:var(--tx);}
+.mc-role{font-size:9px;color:var(--mu);}
+.mc-sla{font-family:var(--mono);font-size:10px;margin-left:auto;flex-shrink:0;}
+
+.profile{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:20px;overflow-y:auto;max-height:80vh;}
+.prof-hd{display:flex;align-items:flex-start;gap:16px;padding-bottom:16px;border-bottom:1px solid var(--bd);margin-bottom:16px;}
+.prof-info{flex:1;}
+.prof-name{font-size:17px;font-weight:700;color:var(--tx);margin-bottom:2px;}
+.prof-role{font-size:11px;color:var(--mu);margin-bottom:8px;}
+.prof-tags{display:flex;flex-wrap:wrap;gap:6px;}
+.prof-tag{font-size:9px;padding:2px 8px;border-radius:99px;border:1px solid;font-family:var(--mono);}
+.prof-tag-b{color:var(--cyl);border-color:rgba(6,182,212,.25);background:rgba(6,182,212,.06);}
+.prof-tag-g{color:var(--grl);border-color:rgba(16,185,129,.25);background:rgba(16,185,129,.06);}
+.prof-tag-y{color:var(--ywl);border-color:rgba(245,158,11,.25);background:rgba(245,158,11,.06);}
+
+.info-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px;}
+.info-cell{background:var(--sf2);border:1px solid var(--bd);border-radius:var(--rs);padding:10px 12px;}
+.info-lbl{font-size:8px;text-transform:uppercase;letter-spacing:.09em;color:var(--mu);font-family:var(--mono);margin-bottom:3px;}
+.info-val{font-size:12px;font-weight:600;color:var(--tx);}
+.info-val.mono{font-family:var(--mono);font-size:11px;}
+
+.kpi-row4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;}
+.pkpi{background:var(--sf2);border:1px solid var(--bd);border-radius:var(--rs);padding:10px 12px;}
+.pkpi-l{font-size:8px;text-transform:uppercase;letter-spacing:.09em;color:var(--mu);font-family:var(--mono);margin-bottom:4px;}
+.pkpi-v{font-family:var(--mono);font-size:18px;font-weight:600;color:var(--tx);}
+
+.profile-tabs{display:flex;gap:0;border-bottom:1px solid var(--bd);margin-bottom:14px;}
+.ptab{padding:7px 12px;font-size:10px;font-weight:500;color:var(--mu);cursor:pointer;
+  border-bottom:2px solid transparent;transition:all .15s;user-select:none;}
+.ptab:hover{color:var(--tx2);}
+.ptab.active{color:var(--acl);border-bottom-color:var(--acl);}
+.ptab-content{display:none;} .ptab-content.active{display:block;}
+
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.psec{background:var(--sf2);border:1px solid var(--bd);border-radius:var(--rs);padding:12px;}
+.psec-title{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--mu);margin-bottom:8px;display:flex;align-items:center;gap:5px;}
+.tag-list{display:flex;flex-wrap:wrap;gap:4px;}
+.tag{padding:2px 8px;border-radius:99px;font-size:10px;font-weight:500;}
+.tag-s{background:rgba(16,185,129,.08);color:var(--grl);border:1px solid rgba(16,185,129,.2);}
+.tag-w{background:rgba(245,158,11,.08);color:var(--ywl);border:1px solid rgba(245,158,11,.2);}
+.tag-p{background:rgba(139,92,246,.08);color:var(--pul);border:1px solid rgba(139,92,246,.2);}
+
+/* Goal rows */
+.goal-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.03);}
+.goal-row:last-child{border:none;}
+.goal-text{flex:1;font-size:11px;color:var(--lb);}
+.goal-result{font-family:var(--mono);font-size:10px;color:var(--tx);}
+.goal-prog{flex:1;}
+
+/* Follow-up log */
+.log-entry{padding:10px 12px;background:var(--sf2);border:1px solid var(--bd);border-radius:var(--rs);margin-bottom:8px;}
+.log-hd{display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap;}
+.log-date{font-family:var(--mono);font-size:9px;color:var(--mu);}
+.log-type{font-size:9px;padding:1px 7px;border-radius:99px;font-weight:600;}
+.log-t-disc{background:rgba(239,68,68,.1);color:var(--rdl);}
+.log-t-coach{background:rgba(245,158,11,.1);color:var(--ywl);}
+.log-t-1on1{background:rgba(59,130,246,.1);color:var(--acl);}
+.log-t-rec{background:rgba(16,185,129,.1);color:var(--grl);}
+.log-t-fup{background:rgba(139,92,246,.1);color:var(--pul);}
+.log-topic{font-size:11px;font-weight:600;color:var(--tx);}
+.log-notes{font-size:11px;color:var(--lb);line-height:1.6;}
+.log-by{font-size:9px;color:var(--mu);margin-top:4px;font-family:var(--mono);}
+
+/* Add log form */
+.add-log-form{background:var(--sf2);border:1px solid var(--bd2);border-radius:var(--rs);padding:12px;margin-bottom:12px;}
+.add-log-form select,.add-log-form input,.add-log-form textarea{
+  width:100%;background:var(--sf3);border:1px solid var(--bd2);border-radius:var(--rs);
+  color:var(--tx);font-family:var(--sans);font-size:11px;padding:7px 10px;
+  outline:none;margin-bottom:6px;
+}
+.add-log-form select:focus,.add-log-form input:focus,.add-log-form textarea:focus{border-color:var(--acl);}
+.add-log-form textarea{resize:vertical;min-height:60px;line-height:1.5;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+
+/* ═══════════════════════════════════════════
+   DAILY PAGE
+═══════════════════════════════════════════ */
+.daily-controls{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);
+  padding:14px 16px;margin-bottom:16px;
+}
+.ctrl-group{display:flex;flex-direction:column;gap:3px;}
+.ctrl-label{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--mu);font-family:var(--mono);}
+select.ctrl-sel{
+  background:var(--sf2);border:1px solid var(--bd2);border-radius:var(--rs);
+  color:var(--tx);font-family:var(--sans);font-size:11px;padding:5px 10px;
+  outline:none;cursor:pointer;min-width:180px;
+}
+select.ctrl-sel:focus{border-color:var(--acl);}
+.day-tabs{display:flex;gap:4px;flex-wrap:wrap;}
+.day-btn{padding:5px 11px;font-size:10px;border-radius:var(--rs);border:1px solid var(--bd2);
+  background:var(--sf2);color:var(--mu);cursor:pointer;transition:all .15s;font-family:var(--sans);}
+.day-btn:hover{color:var(--tx2);border-color:var(--lb);}
+.day-btn.active{background:var(--ac);border-color:var(--ac);color:#fff;}
+.view-toggle{display:flex;border:1px solid var(--bd2);border-radius:var(--rs);overflow:hidden;}
+.vt-btn{padding:5px 12px;font-size:10px;background:var(--sf2);color:var(--mu);cursor:pointer;transition:all .15s;border:none;font-family:var(--sans);}
+.vt-btn.active{background:var(--ac);color:#fff;}
+
+.daily-kpi-row{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:14px;}
+.dkpi{background:var(--sf);border:1px solid var(--bd);border-radius:var(--rs);padding:10px 12px;}
+.dkpi-l{font-size:8px;text-transform:uppercase;letter-spacing:.08em;color:var(--mu);font-family:var(--mono);margin-bottom:4px;}
+.dkpi-v{font-family:var(--mono);font-size:18px;font-weight:600;color:var(--tx);}
+
+/* Intraday table */
+.intraday-wrap{overflow-x:auto;}
+.intraday-tbl{min-width:900px;width:100%;}
+.intraday-tbl th{background:var(--sf2);position:sticky;top:0;z-index:2;}
+.int-cell{text-align:center;font-family:var(--mono);}
+.int-peak{background:rgba(37,99,235,.05);}
+.heat-g{background:rgba(16,185,129,.15);color:var(--grl);}
+.heat-y{background:rgba(245,158,11,.12);color:var(--ywl);}
+.heat-r{background:rgba(239,68,68,.12);color:var(--rdl);}
+
+/* ═══════════════════════════════════════════
+   COMPARISON PAGE
+═══════════════════════════════════════════ */
+.comp-controls{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;
+  background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:14px 16px;margin-bottom:16px;}
+.comp-type-tabs{display:flex;border:1px solid var(--bd2);border-radius:var(--rs);overflow:hidden;flex-shrink:0;}
+.comp-tab{padding:6px 14px;font-size:11px;background:var(--sf2);color:var(--mu);cursor:pointer;border:none;font-family:var(--sans);transition:all .15s;}
+.comp-tab.active{background:var(--ac);color:#fff;}
+.metric-picks{display:flex;gap:6px;flex-wrap:wrap;}
+.metric-btn{padding:4px 10px;font-size:10px;border-radius:99px;border:1px solid var(--bd2);
+  background:transparent;color:var(--mu);cursor:pointer;font-family:var(--sans);transition:all .15s;}
+.metric-btn.active{border-color:var(--acl);color:var(--acl);background:rgba(59,130,246,.08);}
+
+/* ── MODAL ── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:500;
+  display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;}
+.overlay.open{opacity:1;pointer-events:all;}
+.modal{background:var(--sf);border:1px solid var(--bd2);border-radius:14px;padding:24px;
+  max-width:540px;width:92%;max-height:85vh;overflow-y:auto;}
+.modal h2{font-size:15px;font-weight:700;margin-bottom:5px;}
+.modal p{font-size:11px;color:var(--lb);margin-bottom:16px;line-height:1.7;}
+.modal pre{background:var(--bg);border:1px solid var(--bd);border-radius:var(--rs);
+  padding:10px;font-family:var(--mono);font-size:9px;color:var(--cyl);overflow-x:auto;margin-bottom:14px;line-height:1.7;}
+.modal-close{float:right;background:none;border:1px solid var(--bd);color:var(--mu);
+  padding:3px 10px;border-radius:var(--rs);cursor:pointer;font-size:10px;font-family:var(--sans);}
+.modal-close:hover{border-color:var(--bd2);color:var(--tx);}
+.onedrive-box{background:var(--sf2);border:1px solid var(--bd2);border-radius:var(--rs);padding:16px;margin-bottom:14px;}
+.onedrive-box label{display:block;font-size:10px;color:var(--lb);margin-bottom:4px;font-family:var(--mono);}
+.onedrive-box input{width:100%;background:var(--sf3);border:1px solid var(--bd2);border-radius:var(--rs);
+  color:var(--tx);font-family:var(--mono);font-size:11px;padding:7px 10px;outline:none;margin-bottom:8px;}
+.onedrive-box input:focus{border-color:var(--acl);}
+
+/* TOAST */
+.toast{position:fixed;bottom:20px;right:20px;z-index:999;background:var(--sf2);
+  border:1px solid var(--bd2);border-radius:var(--r);padding:10px 14px;font-size:11px;
+  display:flex;align-items:center;gap:7px;transform:translateY(70px);opacity:0;
+  transition:all .3s;pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.4);}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.ts{border-color:rgba(16,185,129,.4);color:var(--grl);}
+.toast.te{border-color:rgba(239,68,68,.4);color:var(--rdl);}
+
+/* RESPONSIVE */
+@media(max-width:1100px){.team-layout{grid-template-columns:1fr;} .member-list{flex-direction:row;flex-wrap:wrap;overflow-y:visible;} .mc{min-width:160px;flex:1;} .info-grid,.kpi-row4{grid-template-columns:repeat(2,1fr);} .daily-kpi-row{grid-template-columns:repeat(4,1fr);}}
+@media(max-width:800px){.g4,.g5{grid-template-columns:repeat(2,1fr);} .c21,.c12,.c2,.c3,.c13,.c31{grid-template-columns:1fr;} .two-col{grid-template-columns:1fr;} .daily-kpi-row{grid-template-columns:repeat(2,1fr);} header{padding:10px 14px;} nav,.page{padding-left:14px;padding-right:14px;}}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="h-brand">
+    <div class="h-logo">SD</div>
+    <div>
+      <div class="h-title">Service Desk · Executive Dashboard</div>
+      <div class="h-sub" id="hSub">IT Department · Weekly Report</div>
+    </div>
+  </div>
+  <div class="h-actions">
+    <div class="badge b-live"><div class="dot"></div>Live</div>
+    <div class="badge b-week" id="weekBadge">—</div>
+    <button class="btn" onclick="openModal('m-import')">⬆ Import Data</button>
+    <button class="btn" onclick="openModal('m-onedrive')">☁ OneDrive</button>
+    <button class="btn" onclick="openModal('m-guide')">📋 CSV Guide</button>
+  </div>
+</header>
+
+<!-- NAV -->
+<nav>
+  <div class="tab active" data-page="genesys">📞 Genesys Cloud</div>
+  <div class="tab" data-page="sysaid">🎫 SysAid</div>
+  <div class="tab" data-page="team">👥 Team &amp; Agents</div>
+  <div class="tab" data-page="daily">📅 Daily Operations</div>
+  <div class="tab" data-page="compare">📈 Comparisons</div>
+  <div class="tab" data-page="executive">🏆 Executive Summary</div>
+</nav>
+
+<!-- ═══════════════════════ PAGE: GENESYS ═══════════════════════ -->
+<div class="page active" id="page-genesys">
+  <div id="emb-genesys"></div>
+  <div class="import-zone" style="margin-top:18px;">
+    <div class="drop-area" ondragover="doDragOver(event,this)" ondragleave="doDragLeave(this)" ondrop="doDrop(event,'genesys')">
+      <input type="file" accept=".csv" onchange="handleFile(this,'genesys')">
+      <div class="drop-icon">📞</div>
+      <div class="drop-title">Genesys · Queue Stats</div>
+      <div class="drop-sub">CSV from Analytics → Queue Performance</div>
+      <div class="drop-st" id="st-genesys">No file — showing sample data</div>
+    </div>
+    <div class="drop-area" ondragover="doDragOver(event,this)" ondragleave="doDragLeave(this)" ondrop="doDrop(event,'g-states')">
+      <input type="file" accept=".csv" onchange="handleFile(this,'g-states')">
+      <div class="drop-icon">🔌</div>
+      <div class="drop-title">Genesys · Agent Presence</div>
+      <div class="drop-sub">CSV from Analytics → Agent Status</div>
+      <div class="drop-st" id="st-gstates">No file — showing sample data</div>
+    </div>
+    <div class="drop-area" ondragover="doDragOver(event,this)" ondragleave="doDragLeave(this)" ondrop="doDrop(event,'g-intraday')">
+      <input type="file" accept=".csv" onchange="handleFile(this,'g-intraday')">
+      <div class="drop-icon">⏱</div>
+      <div class="drop-title">Genesys · Intraday by Queue</div>
+      <div class="drop-sub">CSV from Analytics → Intraday (30-min intervals)</div>
+      <div class="drop-st" id="st-gintraday">No file — showing sample data</div>
+    </div>
+  </div>
+  <div class="sec">Key Metrics · Telephony</div>
+  <div class="kg g4">
+    <div class="kpi"><div class="kt kt-b"></div><div class="kl">Calls Received</div><div class="kv" id="k-calls">—</div><div class="km"><span class="up" id="d-calls">—</span></div></div>
+    <div class="kpi"><div class="kt kt-g"></div><div class="kl">Service Level SLA</div><div class="kv" id="k-sla">—</div><div class="km"><span id="sla-icon"></span> Target ≥ 85%</div></div>
+    <div class="kpi"><div class="kt kt-y"></div><div class="kl">Avg Handle Time</div><div class="kv" id="k-aht">—</div><div class="km">Target ≤ 5 min</div></div>
+    <div class="kpi"><div class="kt kt-r"></div><div class="kl">Abandonment Rate</div><div class="kv" id="k-abn">—</div><div class="km">Target ≤ 8%</div></div>
+  </div>
+  <div class="kg g4">
+    <div class="kpi"><div class="kt kt-c"></div><div class="kl">ASA (Speed of Answer)</div><div class="kv" id="k-asa">—</div><div class="km">Target ≤ 25 sec</div></div>
+    <div class="kpi"><div class="kt kt-p"></div><div class="kl">Occupancy Rate</div><div class="kv" id="k-occ">—</div><div class="km">Target 70–80%</div></div>
+    <div class="kpi"><div class="kt kt-g"></div><div class="kl">Calls Answered</div><div class="kv" id="k-ans">—</div><div class="km"><span id="k-ansr">—</span> answer rate</div></div>
+    <div class="kpi"><div class="kt kt-b"></div><div class="kl">Available Agents</div><div class="kv" id="k-agt">—</div><div class="km">of total headcount</div></div>
+  </div>
+  <div class="cg c21">
+    <div class="card"><div class="ct">Call Volume · Last 8 Weeks</div><div class="cs">Received vs Answered vs Abandoned</div><canvas id="c-calls" height="90"></canvas></div>
+    <div class="card"><div class="ct">SLA Trend</div><div class="cs">% answered in &lt;20 sec</div><canvas id="c-sla" height="90"></canvas></div>
+  </div>
+  <div class="cg c2">
+    <div class="card"><div class="ct">AHT Trend</div><div class="cs">Average handle time per week (minutes)</div><canvas id="c-aht" height="100"></canvas></div>
+    <div class="card"><div class="ct">Agent Disconnection States</div><div class="cs">Weekly time distribution by presence reason</div>
+      <div style="max-height:210px;display:flex;justify-content:center;"><canvas id="c-states" style="max-height:205px;"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PAGE: SYSAID ═══════════════════════ -->
+<div class="page" id="page-sysaid">
+  <div id="emb-sysaid"></div>
+  <div class="import-zone" style="margin-top:18px;">
+    <div class="drop-area" ondragover="doDragOver(event,this)" ondragleave="doDragLeave(this)" ondrop="doDrop(event,'sysaid')">
+      <input type="file" accept=".csv" onchange="handleFile(this,'sysaid')">
+      <div class="drop-icon">🎫</div>
+      <div class="drop-title">SysAid · Ticket Report</div>
+      <div class="drop-sub">Reports → Advanced List → All Tickets → Export CSV</div>
+      <div class="drop-st" id="st-sysaid">No file — showing sample data</div>
+    </div>
+  </div>
+  <div class="sec">Key Metrics · Ticket Management</div>
+  <div class="kg g5">
+    <div class="kpi"><div class="kt kt-g"></div><div class="kl">Tickets Opened</div><div class="kv" id="k-op">—</div><div class="km"><span id="d-op"></span> vs last week</div></div>
+    <div class="kpi"><div class="kt kt-b"></div><div class="kl">Tickets Closed</div><div class="kv" id="k-cl">—</div><div class="km"><span class="up">↑</span> resolution</div></div>
+    <div class="kpi"><div class="kt kt-y"></div><div class="kl">In Progress</div><div class="kv" id="k-ip">—</div><div class="km">actively worked</div></div>
+    <div class="kpi"><div class="kt kt-r"></div><div class="kl">Backlog</div><div class="kv" id="k-bl">—</div><div class="km"><span class="wn">▼</span> target below 40</div></div>
+    <div class="kpi"><div class="kt kt-c"></div><div class="kl">Avg Resolution Time</div><div class="kv" id="k-rt">—</div><div class="km">Target ≤ 8 h</div></div>
+  </div>
+  <div class="cg c12">
+    <div class="card"><div class="ct">Tickets by IT Area</div><div class="cs">Distribution by responsible team</div>
+      <div style="max-height:240px;display:flex;justify-content:center;"><canvas id="c-areas" style="max-height:230px;"></canvas></div>
+    </div>
+    <div class="card"><div class="ct">Tickets by Category</div><div class="cs">Top request categories this week</div><canvas id="c-cats" height="100"></canvas></div>
+  </div>
+  <div class="cg c2">
+    <div class="card"><div class="ct">Weekly Ticket Volume</div><div class="cs">Opened vs Closed — last 8 weeks</div><canvas id="c-tvol" height="100"></canvas></div>
+    <div class="card"><div class="ct">Agent Workload · This Week</div><div class="cs">Tickets per analyst with SLA compliance</div><div id="agentTbl"></div></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PAGE: TEAM ═══════════════════════ -->
+<div class="page" id="page-team">
+  <div id="emb-team"></div>
+  <div class="sec" style="margin-top:16px;">Team · Individual Agent Profiles</div>
+  <div class="team-layout">
+    <div class="member-list" id="memberList"></div>
+    <div class="profile" id="profilePanel">
+      <div style="text-align:center;padding:80px 0;color:var(--mu);">
+        <div style="font-size:40px;margin-bottom:12px;">👤</div>
+        <div style="font-size:12px;">Select a team member to view their full profile</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PAGE: DAILY ═══════════════════════ -->
+<div class="page" id="page-daily">
+  <div id="emb-daily"></div>
+  <div class="sec" style="margin-top:16px;">Daily Operations · Intraday by 30-min Intervals</div>
+
+  <div class="daily-controls">
+    <div class="ctrl-group">
+      <div class="ctrl-label">Queue</div>
+      <select class="ctrl-sel" id="queueSel" onchange="renderDaily()">
+        <option value="ALL">📊 All Queues (Combined)</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">Day</div>
+      <div class="day-tabs" id="dayTabs"></div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">View</div>
+      <div class="view-toggle">
+        <button class="vt-btn active" id="vt-table" onclick="setDailyView('table')">Table</button>
+        <button class="vt-btn" id="vt-chart" onclick="setDailyView('chart')">Chart</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="daily-kpi-row" id="dailyKPIs"></div>
+
+  <div class="card" id="dailyContent">
+    <div class="ct" id="dailyCardTitle">Intraday Detail</div>
+    <div class="cs" id="dailyCardSub">30-min intervals</div>
+    <div id="dailyView"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PAGE: COMPARE ═══════════════════════ -->
+<div class="page" id="page-compare">
+  <div id="emb-compare"></div>
+  <div class="sec" style="margin-top:16px;">Performance Comparisons</div>
+
+  <div class="comp-controls">
+    <div class="ctrl-group">
+      <div class="ctrl-label">Compare By</div>
+      <div class="comp-type-tabs">
+        <button class="comp-tab active" onclick="setCompType('monthly',this)">Monthly</button>
+        <button class="comp-tab" onclick="setCompType('quarterly',this)">Quarterly</button>
+        <button class="comp-tab" onclick="setCompType('annual',this)">Annual</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">Metrics</div>
+      <div class="metric-picks" id="metricPicks"></div>
+    </div>
+  </div>
+
+  <div class="cg c2">
+    <div class="card"><div class="ct" id="comp-t1">Calls Volume</div><div class="cs">Trend over selected period</div><canvas id="c-comp1" height="110"></canvas></div>
+    <div class="card"><div class="ct" id="comp-t2">SLA %</div><div class="cs">Service level achievement</div><canvas id="c-comp2" height="110"></canvas></div>
+  </div>
+  <div class="cg c2">
+    <div class="card"><div class="ct" id="comp-t3">Avg Handle Time</div><div class="cs">Minutes</div><canvas id="c-comp3" height="110"></canvas></div>
+    <div class="card"><div class="ct" id="comp-t4">Tickets Closed</div><div class="cs">Resolution volume</div><canvas id="c-comp4" height="110"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="ct">Period Summary Table</div>
+    <div class="cs">All KPIs side by side</div>
+    <div id="compTable"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PAGE: EXECUTIVE ═══════════════════════ -->
+<div class="page" id="page-executive">
+  <div id="emb-executive"></div>
+  <div class="sec" style="margin-top:16px;">Overall Service Health</div>
+  <div class="kg g4">
+    <div class="kpi"><div class="kt kt-g"></div><div class="kl">Service Index</div><div class="kv" id="ex-idx">—</div><div class="km">telephony + tickets combined</div></div>
+    <div class="kpi"><div class="kt kt-b"></div><div class="kl">Calls Managed</div><div class="kv" id="ex-cl">—</div><div class="km">this week</div></div>
+    <div class="kpi"><div class="kt kt-c"></div><div class="kl">Tickets Resolved</div><div class="kv" id="ex-tk">—</div><div class="km">this week</div></div>
+    <div class="kpi"><div class="kt kt-y"></div><div class="kl">SLA Achievement</div><div class="kv" id="ex-sl">—</div><div class="km">telephony SLA</div></div>
+  </div>
+  <div class="sec">Goal Achievement</div>
+  <div class="cg c2">
+    <div class="card"><div class="ct">Telephony KPIs vs Targets</div><div class="cs">Compliance level per indicator</div><div id="gls-g"></div></div>
+    <div class="card"><div class="ct">Ticket KPIs vs Targets</div><div class="cs">Compliance level per indicator</div><div id="gls-s"></div></div>
+  </div>
+  <div class="sec">8-Week Trend</div>
+  <div class="card"><div class="ct">Consolidated Service Index</div><div class="cs">50% telephony SLA + 50% ticket resolution rate</div><canvas id="c-index" height="60"></canvas></div>
+  <div class="sec">Team Performance Matrix</div>
+  <div class="card"><div class="ct">Agent Overview · This Week</div><div class="cs">SLA, volume, attendance, sanctions</div><div id="execTbl"></div></div>
+</div>
+
+<!-- ═══════════════════════ MODALS ═══════════════════════ -->
+<div class="overlay" id="m-import">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('m-import')">✕ Close</button>
+    <h2>⬆ Import Reports</h2>
+    <p>Drop CSV exports from Genesys Cloud and SysAid below. The dashboard auto-detects columns and updates all KPIs instantly.</p>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div class="drop-area" style="position:relative;" ondragover="doDragOver(event,this)" ondrop="doDrop(event,'genesys')">
+        <input type="file" accept=".csv" onchange="handleFile(this,'genesys')">
+        <div class="drop-icon">📞</div><div class="drop-title">Genesys — Queue Stats</div>
+        <div class="drop-sub">Analytics → Queue Performance → Export CSV</div>
+      </div>
+      <div class="drop-area" style="position:relative;" ondragover="doDragOver(event,this)" ondrop="doDrop(event,'g-intraday')">
+        <input type="file" accept=".csv" onchange="handleFile(this,'g-intraday')">
+        <div class="drop-icon">⏱</div><div class="drop-title">Genesys — Intraday by Queue</div>
+        <div class="drop-sub">Analytics → Intraday → 30-min intervals → Export CSV</div>
+      </div>
+      <div class="drop-area" style="position:relative;" ondragover="doDragOver(event,this)" ondrop="doDrop(event,'sysaid')">
+        <input type="file" accept=".csv" onchange="handleFile(this,'sysaid')">
+        <div class="drop-icon">🎫</div><div class="drop-title">SysAid — Ticket Report</div>
+        <div class="drop-sub">Reports → Advanced List → All Tickets → Export CSV</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="m-onedrive">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('m-onedrive')">✕ Close</button>
+    <h2>☁ OneDrive Auto-Sync</h2>
+    <p>Connect to Microsoft OneDrive to auto-pull your weekly report CSVs. Requires an Azure App Registration with <strong>Files.Read</strong> permission.</p>
+    <div class="onedrive-box">
+      <label>Azure Client ID (App Registration)</label>
+      <input type="text" id="od-client" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" value="">
+      <label>Tenant ID</label>
+      <input type="text" id="od-tenant" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" value="">
+      <label>OneDrive Folder Path (where you save CSV reports)</label>
+      <input type="text" id="od-folder" placeholder="/Service Desk Reports/Weekly" value="">
+    </div>
+    <p>Once configured, click <strong>Connect</strong> to authenticate via your Microsoft account. After login the dashboard will auto-detect and import your latest CSV files every time you open it.</p>
+    <div style="display:flex;gap:8px;margin-top:4px;">
+      <button class="btn btn-primary" onclick="oneDriveConnect()">🔗 Connect to OneDrive</button>
+      <button class="btn" onclick="closeModal('m-onedrive')">Cancel</button>
+    </div>
+    <div id="od-status" style="margin-top:12px;font-size:10px;font-family:var(--mono);color:var(--mu);"></div>
+    <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--bd);">
+      <div style="font-size:10px;font-weight:600;color:var(--lb);margin-bottom:6px;">Setup Instructions</div>
+      <ol style="font-size:10px;color:var(--mu);padding-left:16px;line-height:2;">
+        <li>Go to Azure Portal → App Registrations → New Registration</li>
+        <li>Add redirect URI: <code style="font-family:var(--mono);color:var(--cyl);">https://yourdomain.github.io/servicedesk/</code></li>
+        <li>Under API permissions, add <strong>Files.Read</strong> (delegated)</li>
+        <li>Copy the Client ID and Tenant ID here</li>
+        <li>Each week, save your Genesys and SysAid CSV exports to the folder above</li>
+        <li>Dashboard auto-pulls on page load</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="m-guide">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('m-guide')">✕ Close</button>
+    <h2>📋 CSV Export Guide</h2>
+    <p>Column names are auto-detected (case-insensitive, partial match). Extra columns are ignored.</p>
+    <div class="ct" style="margin-bottom:5px;">Genesys — Queue Performance Report</div>
+    <pre>Date, Queue, Offered, Answered, Abandoned, AHT (sec), SLA%, ASA (sec), Occupancy%</pre>
+    <div class="ct" style="margin-bottom:5px;">Genesys — Intraday by Queue (30-min intervals)</div>
+    <pre>Date, Queue, Interval, Received, Abandoned, ASA (sec), AHT (sec), Occupancy%, Scheduled, On-Queue</pre>
+    <div class="ct" style="margin-bottom:5px;">Genesys — Agent Presence</div>
+    <pre>Agent, State, Duration (min), Date</pre>
+    <div class="ct" style="margin-bottom:5px;">SysAid — Ticket Report</div>
+    <pre>Ticket ID, Category, Status, Priority, Assigned To, IT Area,
+Open Date, Close Date, Resolution Time (hrs), SLA Breach</pre>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════════════ JAVASCRIPT ═══════════════════════ -->
+<script>
+/* ── CHART GLOBALS ── */
+Chart.defaults.color='#475569';
+Chart.defaults.borderColor='rgba(255,255,255,0.05)';
+Chart.defaults.font.family="'Inter',sans-serif";
+Chart.defaults.font.size=11;
+const P={b:'#3B82F6',c:'#06B6D4',g:'#10B981',y:'#F59E0B',r:'#EF4444',p:'#8B5CF6',pk:'#EC4899',t:'#14B8A6',o:'#F97316',s:'#64748B'};
+const PL=Object.values(P);
+function h2r(h,a){const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16);return`rgba(${r},${g},${b},${a})`;}
+const CHS={};
+function mkC(id,cfg){if(CHS[id])CHS[id].destroy();const c=new Chart(document.getElementById(id),cfg);CHS[id]=c;return c;}
+function set(id,v){const e=document.getElementById(id);if(e)e.textContent=v;}
+
+/* ── INIT DATA FROM data.js ── */
+const G=SD.GENESYS, S=SD.SYSAID, T=SD.TEAM, DY=SD.DAILY, SLOTS=SD.DAILY_SLOTS;
+
+/* ── TABS ── */
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('page-'+t.dataset.page).classList.add('active');
+  });
+});
+
+/* ── MODALS ── */
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.overlay').forEach(o=>{o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');});});
+
+/* ── TOAST ── */
+let toastT;
+function toast(msg,type='s'){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='toast show t'+type;
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),3500);
+}
+
+/* ── EXECUTIVE MESSAGE BOXES ── */
+const MSG_KEY='sd_exec_messages';
+function loadMessages(){
+  try{return JSON.parse(localStorage.getItem(MSG_KEY))||{};}catch{return{};}
+}
+function saveMessages(msgs){
+  try{localStorage.setItem(MSG_KEY,JSON.stringify(msgs));}catch{}
+}
+function buildExecMsg(pageId){
+  const msgs=loadMessages();
+  const msg=msgs[pageId]||'';
+  const wrap=document.getElementById('emb-'+pageId);
+  if(!wrap)return;
+  wrap.innerHTML=`
+    <div class="exec-msg-wrap" style="margin-top:18px;">
+      <div class="exec-msg-bar" onclick="toggleMsgEditor('${pageId}')">
+        <span style="font-size:14px;">💬</span>
+        <span class="exec-msg-preview${msg?' has-msg':''}" id="msgPrev-${pageId}">${msg||'Executive message — click to add a note for the team...'}</span>
+        <span style="font-size:10px;color:var(--mu);">Edit ▾</span>
+      </div>
+      <div class="exec-msg-editor" id="msgEdit-${pageId}">
+        <textarea id="msgTxt-${pageId}" placeholder="Type your executive message here...">${msg}</textarea>
+        <div class="exec-msg-actions">
+          <span class="exec-msg-author">🖊 Executive / Manager</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn" onclick="clearMsg('${pageId}')">Clear</button>
+            <button class="btn btn-primary" onclick="saveMsg('${pageId}')">Save Message</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+function toggleMsgEditor(pid){
+  const e=document.getElementById('msgEdit-'+pid);
+  e.classList.toggle('open');
+}
+function saveMsg(pid){
+  const v=document.getElementById('msgTxt-'+pid).value.trim();
+  const msgs=loadMessages(); msgs[pid]=v; saveMessages(msgs);
+  const prev=document.getElementById('msgPrev-'+pid);
+  prev.textContent=v||'Executive message — click to add a note...';
+  prev.className='exec-msg-preview'+(v?' has-msg':'');
+  document.getElementById('msgEdit-'+pid).classList.remove('open');
+  toast('✔ Message saved');
+}
+function clearMsg(pid){
+  document.getElementById('msgTxt-'+pid).value='';
+  saveMsg(pid);
+}
+
+/* ── POPULATE GENESYS ── */
+function fillGenesys(){
+  set('weekBadge',SD.CONFIG.weekLabel);
+  set('hSub','IT Department · '+SD.CONFIG.weekLabel);
+  set('k-calls',G.calls.toLocaleString());
+  set('d-calls',G.delta_calls+' vs last week');
+  set('k-sla',G.sla+'%');
+  document.getElementById('sla-icon').innerHTML=G.sla>=G.meta_sla?'<span class="up">✔</span>':'<span class="dn">✘</span>';
+  set('k-aht',G.aht+' min');
+  set('k-abn',G.abandon_pct+'%');
+  set('k-asa',G.asa+' sec');
+  set('k-occ',G.occupancy+'%');
+  set('k-ans',G.answered.toLocaleString());
+  set('k-ansr',((G.answered/G.calls)*100).toFixed(1)+'%');
+  set('k-agt',G.agents_avail+'/'+G.agents_total);
+}
+
+/* ── BUILD GENESYS CHARTS ── */
+function buildGenesys(){
+  mkC('c-calls',{type:'bar',data:{labels:G.weeks,datasets:[
+    {label:'Received', data:G.h_received,  backgroundColor:h2r(P.b,.7),borderRadius:4},
+    {label:'Answered', data:G.h_answered,  backgroundColor:h2r(P.g,.7),borderRadius:4},
+    {label:'Abandoned',data:G.h_abandoned, backgroundColor:h2r(P.r,.7),borderRadius:4},
+  ]},options:{responsive:true,plugins:{legend:{position:'top',labels:{boxWidth:10,padding:10}}},scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(255,255,255,.03)'}}}}});
+  mkC('c-sla',{type:'line',data:{labels:G.weeks,datasets:[
+    {label:'SLA %',data:G.h_sla,borderColor:P.c,backgroundColor:h2r(P.c,.1),fill:true,tension:.4,pointRadius:4,pointBackgroundColor:P.c},
+    {label:'Target 85%',data:Array(8).fill(85),borderColor:h2r(P.y,.6),borderDash:[5,5],pointRadius:0,fill:false}
+  ]},options:{responsive:true,plugins:{legend:{position:'top',labels:{boxWidth:10}}},scales:{x:{grid:{display:false}},y:{min:75,max:100,grid:{color:'rgba(255,255,255,.03)'},ticks:{callback:v=>v+'%'}}}}});
+  mkC('c-aht',{type:'line',data:{labels:G.weeks,datasets:[
+    {label:'AHT',data:G.h_aht,borderColor:P.y,backgroundColor:h2r(P.y,.1),fill:true,tension:.4,pointRadius:4,pointBackgroundColor:P.y},
+    {label:'Target 5m',data:Array(8).fill(5),borderColor:h2r(P.g,.6),borderDash:[5,5],pointRadius:0,fill:false}
+  ]},options:{responsive:true,plugins:{legend:{position:'top',labels:{boxWidth:10}}},scales:{x:{grid:{display:false}},y:{min:3,max:7,grid:{color:'rgba(255,255,255,.03)'},ticks:{callback:v=>v+' m'}}}}});
+  mkC('c-states',{type:'doughnut',data:{labels:G.states.labels,datasets:[{data:G.states.data,backgroundColor:PL,borderWidth:2,borderColor:'#0E131E',hoverOffset:8}]},
+    options:{responsive:true,cutout:'60%',plugins:{legend:{position:'right',labels:{boxWidth:10,padding:8,font:{size:10}}}}}});
+}
+
+/* ── POPULATE SYSAID ── */
+function fillSysaid(){
+  set('k-op',S.opened); set('k-cl',S.closed); set('k-ip',S.inprog);
+  set('k-bl',S.backlog); set('k-rt',S.resol+' h');
+  const d=document.getElementById('d-op');
+  if(d){d.className=S.opened<180?'up':'dn';d.textContent=(S.opened<180?'↓':'↑')+S.opened;}
+  // Agent table
+  const w=document.getElementById('agentTbl');
+  if(!w)return;
+  let h='<table class="tbl"><thead><tr><th>Agent</th><th>Open</th><th>Closed</th><th>Res. Time</th><th>SLA</th></tr></thead><tbody>';
+  T.forEach(a=>{const c=a.sla>=90?'pg':a.sla>=85?'py':'pr';h+=`<tr><td>${a.name}</td><td>${a.tickets_open}</td><td>${a.tickets_closed}</td><td>${a.resol_time}h</td><td><span class="pill ${c}">${a.sla}%</span></td></tr>`;});
+  w.innerHTML=h+'</tbody></table>';
+}
+function buildSysaid(){
+  mkC('c-areas',{type:'doughnut',data:{labels:S.areas.labels,datasets:[{data:S.areas.data,backgroundColor:PL,borderWidth:2,borderColor:'#0E131E',hoverOffset:8}]},
+    options:{responsive:true,cutout:'55%',plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:7,font:{size:10}}}}}});
+  mkC('c-cats',{type:'bar',data:{labels:S.cats.labels,datasets:[{label:'Tickets',data:S.cats.data,backgroundColor:PL.map(c=>h2r(c,.75)),borderRadius:4}]},
+    options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false}},scales:{x:{grid:{color:'rgba(255,255,255,.03)'}},y:{grid:{display:false},ticks:{font:{size:10}}}}}});
+  mkC('c-tvol',{type:'bar',data:{labels:S.weeks,datasets:[
+    {label:'Opened',data:S.h_opened,backgroundColor:h2r(P.y,.7),borderRadius:4},
+    {label:'Closed', data:S.h_closed, backgroundColor:h2r(P.g,.7),borderRadius:4},
+  ]},options:{responsive:true,plugins:{legend:{position:'top',labels:{boxWidth:10,padding:10}}},scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(255,255,255,.03)'}}}}});
+}
+
+/* ── EXECUTIVE PAGE ── */
+function fillExecutive(){
+  const idx=((G.sla*.5)+(S.closed/(S.opened+S.closed)*100*.5)).toFixed(1);
+  set('ex-idx',idx+'%'); set('ex-cl',G.answered.toLocaleString());
+  set('ex-tk',S.closed); set('ex-sl',G.sla+'%');
+  document.getElementById('gls-g').innerHTML=[
+    {label:'SLA ≥ 85%',pct:G.sla/85*100,raw:G.sla+'%'},
+    {label:'AHT ≤ 5 min',pct:Math.min(100,Math.max(0,(5-G.aht)/5*100+80)),raw:G.aht+' min'},
+    {label:'Abandonment ≤ 8%',pct:Math.min(100,Math.max(0,(8-G.abandon_pct)/8*100+50)),raw:G.abandon_pct+'%'},
+    {label:'ASA ≤ 25 sec',pct:Math.min(100,Math.max(0,(25-G.asa)/25*100+60)),raw:G.asa+' sec'},
+    {label:'Occupancy 70–80%',pct:Math.min(100,100-Math.abs(G.occupancy-75)/5*20),raw:G.occupancy+'%'},
+  ].map(rBar).join('');
+  document.getElementById('gls-s').innerHTML=[
+    {label:'Resolution rate',pct:S.closed/(S.opened+S.closed)*100,raw:((S.closed/(S.opened+S.closed))*100).toFixed(1)+'%'},
+    {label:'Backlog ≤ 40',pct:Math.max(0,Math.min(100,(40-S.backlog)/40*100+70)),raw:S.backlog+' tickets'},
+    {label:'Resolution ≤ 8h',pct:Math.max(0,Math.min(100,(8-S.resol)/8*100+50)),raw:S.resol+' h'},
+  ].map(rBar).join('');
+  mkC('c-index',{type:'line',data:{labels:G.weeks,datasets:[
+    {label:'Service Index',data:SD.INDEX_8W,borderColor:P.c,backgroundColor:h2r(P.c,.08),fill:true,tension:.4,
+      pointRadius:5,pointBackgroundColor:SD.INDEX_8W.map(v=>v>=85?P.g:v>=80?P.y:P.r),pointBorderColor:'transparent'},
+    {label:'Target 85',data:Array(8).fill(85),borderColor:h2r(P.g,.5),borderDash:[6,4],pointRadius:0,fill:false}
+  ]},options:{responsive:true,plugins:{legend:{position:'top',labels:{boxWidth:10}}},scales:{x:{grid:{display:false}},y:{min:65,max:100,grid:{color:'rgba(255,255,255,.03)'}}}}});
+  // Exec team table
+  const et=document.getElementById('execTbl');
+  if(!et)return;
+  let h='<table class="tbl"><thead><tr><th>Agent</th><th>ID</th><th>SLA</th><th>Calls</th><th>Tickets</th><th>AHT</th><th>FCR</th><th>Tardiness</th><th>Sanctions</th><th>Vacation</th></tr></thead><tbody>';
+  T.forEach(a=>{
+    const sc=a.sla>=90?'pg':a.sla>=85?'py':'pr';
+    h+=`<tr><td style="display:flex;align-items:center;gap:6px;"><span class="av" style="background:${a.color};width:22px;height:22px;font-size:8px;">${a.initials}</span>${a.name}</td>
+      <td><span style="font-family:var(--mono);font-size:9px;color:var(--mu);">${a.employee_id}</span></td>
+      <td><span class="pill ${sc}">${a.sla}%</span></td>
+      <td>${a.calls_handled}</td><td>${a.tickets_closed}</td><td>${a.aht}m</td><td>${a.first_call}%</td>
+      <td>${a.tardiness.length?`<span class="pill py">${a.tardiness.length}×</span>`:'<span class="pill pg">None</span>'}</td>
+      <td>${a.sanctions.length?`<span class="pill pr">${a.sanctions.length}</span>`:'<span class="pill pg">None</span>'}</td>
+      <td><span style="font-family:var(--mono);font-size:10px;">${a.vacation_days_left}d</span></td></tr>`;
+  });
+  et.innerHTML=h+'</tbody></table>';
+}
+function rBar(m){const p=Math.min(100,Math.max(0,m.pct)).toFixed(0);const cl=p>=80?'var(--grl)':p>=60?'var(--ywl)':'var(--rdl)';
+  return`<div class="prog"><div class="prog-hd"><span class="prog-lb">${m.label}</span><span class="prog-vl">${m.raw}</span></div><div class="prog-tr"><div class="prog-fl" style="width:${p}%;background:${cl};"></div></div></div>`;}
+
+/* ══════════════════════════════════════════
+   TEAM PROFILES
+══════════════════════════════════════════ */
+function buildTeamList(){
+  document.getElementById('memberList').innerHTML=T.map(m=>`
+    <div class="mc" id="mc-${m.id}" onclick="showProfile(${m.id})">
+      <div class="av av36" style="background:${m.color};">${m.initials}</div>
+      <div><div class="mc-name">${m.name}</div><div class="mc-role">${m.role} · ${m.country}</div></div>
+      <div class="mc-sla" style="color:${m.sla>=90?'var(--grl)':m.sla>=85?'var(--ywl)':'var(--rdl)'};">${m.sla}%</div>
+    </div>`).join('');
+}
+
+function sinceDate(d){
+  const ms=Date.now()-new Date(d).getTime();
+  const yr=Math.floor(ms/31536e6),mo=Math.floor((ms%31536e6)/2628e6);
+  return yr>0?`${yr}y ${mo}m`:`${mo}m`;
+}
+
+let currentMemberId=null;
+let currentPtab='overview';
+
+function showProfile(id){
+  currentMemberId=id;
+  document.querySelectorAll('.mc').forEach(c=>c.classList.remove('sel'));
+  document.getElementById('mc-'+id)?.classList.add('sel');
+  const m=T.find(x=>x.id===id);
+  if(!m)return;
+  renderProfile(m, currentPtab);
+}
+
+function renderProfile(m, ptab){
+  const slaC=m.sla>=90?'var(--grl)':m.sla>=85?'var(--ywl)':'var(--rdl)';
+  const fcrC=m.first_call>=80?'var(--grl)':m.first_call>=70?'var(--ywl)':'var(--rdl)';
+
+  const header=`
+    <div class="prof-hd">
+      <div class="av av52" style="background:${m.color};">${m.initials}</div>
+      <div class="prof-info">
+        <div class="prof-name">${m.name}</div>
+        <div class="prof-role">${m.role} · <span style="font-family:var(--mono);font-size:10px;color:var(--mu);">${m.employee_id}</span></div>
+        <div class="prof-tags" style="margin-top:7px;">
+          <span class="prof-tag prof-tag-b">👤 ${m.username}</span>
+          <span class="prof-tag prof-tag-g">🌍 ${m.country}</span>
+          <span class="prof-tag prof-tag-b">🗣 ${m.languages.join(' · ')}</span>
+          <span class="prof-tag prof-tag-y">👔 ${m.supervisor}</span>
+          <span class="prof-tag prof-tag-g">🏷 TL: ${m.team_leader}</span>
+        </div>
+      </div>
+    </div>`;
+
+  const tabs=['overview','schedule','goals','followup','notes'].map(t=>`
+    <div class="ptab${ptab===t?' active':''}" onclick="switchPtab(${m.id},'${t}')">
+      ${{overview:'📊 Overview',schedule:'🕐 Schedule',goals:'🎯 Goals',followup:'📋 Follow-ups',notes:'📝 Notes'}[t]}
+    </div>`).join('');
+
+  let body='';
+  if(ptab==='overview'){
+    body=`
+      <div class="info-grid">
+        <div class="info-cell"><div class="info-lbl">Hire Date</div><div class="info-val mono">${m.hire_date}</div></div>
+        <div class="info-cell"><div class="info-lbl">SD Start Date</div><div class="info-val mono">${m.sd_start_date}</div></div>
+        <div class="info-cell"><div class="info-lbl">Time at Company</div><div class="info-val">${sinceDate(m.hire_date)}</div></div>
+        <div class="info-cell"><div class="info-lbl">Vacation Left</div><div class="info-val" style="color:${m.vacation_days_left<=5?'var(--rdl)':m.vacation_days_left<=10?'var(--ywl)':'var(--grl)'};">${m.vacation_days_left} days</div></div>
+        <div class="info-cell"><div class="info-lbl">Tardiness</div><div class="info-val" style="color:${m.tardiness.length>2?'var(--rdl)':m.tardiness.length>0?'var(--ywl)':'var(--grl)'};">${m.tardiness.length} incident(s)</div></div>
+        <div class="info-cell"><div class="info-lbl">Sanctions</div><div class="info-val" style="color:${m.sanctions.length>0?'var(--rdl)':'var(--grl)'};">${m.sanctions.length===0?'None':m.sanctions.length+' on record'}</div></div>
+        <div class="info-cell"><div class="info-lbl">Open Tickets</div><div class="info-val mono">${m.tickets_open}</div></div>
+        <div class="info-cell"><div class="info-lbl">FCR Rate</div><div class="info-val" style="color:${fcrC};">${m.first_call}%</div></div>
+      </div>
+      <div class="kpi-row4">
+        <div class="pkpi"><div class="pkpi-l">SLA Compliance</div><div class="pkpi-v" style="color:${slaC};">${m.sla}%</div></div>
+        <div class="pkpi"><div class="pkpi-l">Calls Handled</div><div class="pkpi-v">${m.calls_handled}</div></div>
+        <div class="pkpi"><div class="pkpi-l">Tickets Closed</div><div class="pkpi-v">${m.tickets_closed}</div></div>
+        <div class="pkpi"><div class="pkpi-l">Avg Handle Time</div><div class="pkpi-v" style="color:${m.aht<=5?'var(--grl)':'var(--rdl)'};">${m.aht}m</div></div>
+        <div class="pkpi"><div class="pkpi-l">Resolution Time</div><div class="pkpi-v" style="color:${m.resol_time<=8?'var(--grl)':'var(--rdl)'};">${m.resol_time}h</div></div>
+        <div class="pkpi"><div class="pkpi-l">FCR Rate</div><div class="pkpi-v" style="color:${fcrC};">${m.first_call}%</div></div>
+        <div class="pkpi"><div class="pkpi-l">Open Tickets</div><div class="pkpi-v">${m.tickets_open}</div></div>
+        <div class="pkpi"><div class="pkpi-l">Vacation Days</div><div class="pkpi-v">${m.vacation_days_left}</div></div>
+      </div>
+      <div class="two-col">
+        <div class="psec"><div class="psec-title">💪 Strengths</div><div class="tag-list">${m.strengths.map(s=>`<span class="tag tag-s">${s}</span>`).join('')}</div></div>
+        <div class="psec"><div class="psec-title">📈 Areas for Improvement</div><div class="tag-list">${m.weaknesses.map(w=>`<span class="tag tag-w">${w}</span>`).join('')}</div></div>
+        <div class="psec"><div class="psec-title">🗂 Active Projects</div><div class="tag-list">${m.projects.map(p=>`<span class="tag tag-p">${p}</span>`).join('')}</div></div>
+        <div class="psec"><div class="psec-title">🔌 Disconnections This Week</div>${m.disconnections.map(d=>`<div class="prog"><div class="prog-hd"><span class="prog-lb">${d.reason}</span><span class="prog-vl">${d.total_min} min</span></div><div class="prog-tr"><div class="prog-fl" style="width:${Math.min(100,d.total_min/300*100)}%;background:${PL[m.disconnections.indexOf(d)%PL.length]};"></div></div></div>`).join('')}</div>
+      </div>`;
+  }
+  else if(ptab==='schedule'){
+    body=`
+      <div class="info-grid" style="grid-template-columns:1fr 1fr;">
+        <div class="info-cell"><div class="info-lbl">Schedule (EST)</div><div class="info-val">${m.schedule_est}</div></div>
+        <div class="info-cell"><div class="info-lbl">Schedule (MX/GT Center)</div><div class="info-val">${m.schedule_local}</div></div>
+        <div class="info-cell"><div class="info-lbl">Supervisor</div><div class="info-val">${m.supervisor}</div></div>
+        <div class="info-cell"><div class="info-lbl">Team Leader</div><div class="info-val">${m.team_leader}</div></div>
+      </div>
+      <div class="psec" style="margin-top:10px;">
+        <div class="psec-title">⏰ Tardiness Log</div>
+        ${m.tardiness.length?m.tardiness.map(t=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.03);font-size:11px;"><span style="color:var(--lb);">${t.date}</span><span class="wn" style="font-family:var(--mono);">${t.min} min late</span></div>`).join(''):'<div style="color:var(--mu);font-size:11px;">No tardiness recorded ✔</div>'}
+      </div>
+      <div class="psec" style="margin-top:10px;">
+        <div class="psec-title">🚨 Sanctions & Disciplinary</div>
+        ${m.sanctions.length?m.sanctions.map(s=>`<div style="padding:8px 0;border-bottom:1px solid rgba(255,255,255,.03);"><div style="font-size:11px;font-weight:600;color:var(--rdl);">${s.type}</div><div style="font-size:10px;color:var(--mu);">${s.date} · ${s.reason}</div></div>`).join(''):'<div style="color:var(--mu);font-size:11px;">No sanctions on record ✔</div>'}
+      </div>`;
+  }
+  else if(ptab==='goals'){
+    const prevRows=m.prev_quarter_goals.map(g=>{
+      const ic=g.status==='achieved'?'✔':g.status==='missed'?'✘':'~';
+      const cl=g.status==='achieved'?'grl':g.status==='missed'?'rdl':'ywl';
+      return`<div class="goal-row"><span class="goal-text">${g.goal}</span><span class="goal-result" style="color:var(--${cl});">${g.result}</span><span class="pill p${cl[0]}" style="margin-left:6px;">${ic} ${g.status}</span></div>`;
+    }).join('');
+    const currRows=m.current_quarter_goals.map(g=>{
+      const cl=g.progress>=80?'var(--grl)':g.progress>=50?'var(--ywl)':'var(--rdl)';
+      return`<div class="goal-row">
+        <div class="goal-prog">
+          <div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span class="goal-text">${g.goal}</span><span style="font-family:var(--mono);font-size:10px;color:var(--tx);">${g.progress}% · Due ${g.due}</span></div>
+          <div class="prog-tr"><div class="prog-fl" style="width:${g.progress}%;background:${cl};"></div></div>
+        </div></div>`;
+    }).join('');
+    body=`
+      <div class="psec" style="margin-bottom:12px;"><div class="psec-title">🏁 Previous Quarter Goals — ${SD.CONFIG.currentQuarter.replace('Q2','Q1')}</div>${prevRows}</div>
+      <div class="psec"><div class="psec-title">🎯 Current Quarter Goals — ${SD.CONFIG.currentQuarter}</div>${currRows}</div>`;
+  }
+  else if(ptab==='followup'){
+    const logTypeClass={Disciplinary:'log-t-disc',Coaching:'log-t-coach','1:1':'log-t-1on1',Recognition:'log-t-rec','Follow-up':'log-t-fup'};
+    const logHtml=m.followup_log.length?[...m.followup_log].reverse().map(l=>`
+      <div class="log-entry">
+        <div class="log-hd">
+          <span class="log-date">${l.date}</span>
+          <span class="log-type ${logTypeClass[l.type]||'log-t-fup'}">${l.type}</span>
+          <span class="log-topic">${l.topic}</span>
+        </div>
+        <div class="log-notes">${l.notes}</div>
+        <div class="log-by">— ${l.by}</div>
+      </div>`).join(''):'<div style="color:var(--mu);font-size:11px;padding:12px 0;">No follow-up entries yet.</div>';
+
+    body=`
+      <div class="add-log-form">
+        <div style="font-size:10px;font-weight:600;color:var(--acl);margin-bottom:10px;">➕ Add Follow-up Entry</div>
+        <div class="form-row">
+          <div><select id="fl-type"><option>1:1</option><option>Coaching</option><option>Disciplinary</option><option>Recognition</option><option>Follow-up</option></select></div>
+          <div><input type="date" id="fl-date" value="${new Date().toISOString().slice(0,10)}"></div>
+        </div>
+        <input type="text" id="fl-topic" placeholder="Topic / subject of the meeting">
+        <textarea id="fl-notes" placeholder="Meeting notes, action items, commitments..."></textarea>
+        <input type="text" id="fl-by" placeholder="Written by (name / role)">
+        <div style="display:flex;justify-content:flex-end;margin-top:4px;">
+          <button class="btn btn-primary" onclick="addLogEntry(${m.id})">Save Entry</button>
+        </div>
+      </div>
+      <div id="log-entries-${m.id}">${logHtml}</div>`;
+  }
+  else if(ptab==='notes'){
+    const notesKey='sd_notes_'+m.id;
+    const saved=localStorage.getItem(notesKey)||m.notes;
+    body=`
+      <div class="psec" style="margin-bottom:10px;">
+        <div class="psec-title">📝 Manager Notes (auto-saved)</div>
+        <textarea id="prof-notes-${m.id}" style="width:100%;background:var(--sf3);border:1px solid var(--bd2);border-radius:var(--rs);color:var(--tx);font-family:var(--sans);font-size:12px;padding:10px;resize:vertical;min-height:120px;outline:none;line-height:1.7;" oninput="autoSaveNotes(${m.id})">${saved}</textarea>
+        <div style="font-size:9px;color:var(--mu);margin-top:4px;font-family:var(--mono);" id="notes-saved-${m.id}">Auto-saved in browser</div>
+      </div>`;
+  }
+
+  document.getElementById('profilePanel').innerHTML=`${header}<div class="profile-tabs">${tabs}</div>${body}`;
+}
+
+function switchPtab(id,tab){currentPtab=tab;renderProfile(T.find(x=>x.id===id),tab);}
+
+function addLogEntry(memberId){
+  const m=T.find(x=>x.id===memberId);if(!m)return;
+  const type=document.getElementById('fl-type').value;
+  const date=document.getElementById('fl-date').value;
+  const topic=document.getElementById('fl-topic').value.trim();
+  const notes=document.getElementById('fl-notes').value.trim();
+  const by=document.getElementById('fl-by').value.trim();
+  if(!topic||!notes){toast('Please fill in topic and notes','e');return;}
+  m.followup_log.push({date,type,topic,notes,by:by||'Manager'});
+  toast('✔ Follow-up entry saved');
+  renderProfile(m,'followup');
+}
+
+function autoSaveNotes(id){
+  const v=document.getElementById('prof-notes-'+id)?.value;
+  if(v!==undefined){localStorage.setItem('sd_notes_'+id,v);
+    const s=document.getElementById('notes-saved-'+id);
+    if(s)s.textContent='Saved '+new Date().toLocaleTimeString();}
+}
+
+/* ══════════════════════════════════════════
+   DAILY PAGE
+══════════════════════════════════════════ */
+let selectedDay=null;
+let dailyView='table';
+const dayKeys=Object.keys(DY).sort();
+
+function buildDailyControls(){
+  const sel=document.getElementById('queueSel');
+  SD.QUEUES.forEach(q=>{const o=document.createElement('option');o.value=q;o.textContent=q;sel.appendChild(o);});
+  const tabs=document.getElementById('dayTabs');
+  dayKeys.forEach((k,i)=>{
+    const b=document.createElement('button');
+    b.className='day-btn'+(i===dayKeys.length-1?' active':'');
+    b.textContent=DY[k].label; b.dataset.key=k;
+    b.onclick=()=>{document.querySelectorAll('.day-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');selectedDay=k;renderDaily();};
+    tabs.appendChild(b);
+  });
+  selectedDay=dayKeys[dayKeys.length-1];
+}
+
+function setDailyView(v){
+  dailyView=v;
+  document.getElementById('vt-table').className='vt-btn'+(v==='table'?' active':'');
+  document.getElementById('vt-chart').className='vt-btn'+(v==='chart'?' active':'');
+  renderDaily();
+}
+
+function getIntervalData(dayKey,queue){
+  const day=DY[dayKey];
+  if(!day)return SLOTS.map(()=>({received:0,abandoned:0,asa:0,aht:0,occupancy:0,scheduled:0,onqueue:0}));
+  if(queue==='ALL'){
+    return SLOTS.map((_,i)=>{
+      let rc=0,ab=0,as=0,ah=0,oc=0,sc=0,oq=0,cnt=0;
+      SD.QUEUES.forEach(q=>{const r=day.queues[q]?.[i];if(r){rc+=r.received;ab+=r.abandoned;as+=r.asa;ah+=r.aht;oc+=r.occupancy;sc+=r.scheduled;oq+=r.onqueue;cnt++;}});
+      return{received:rc,abandoned:ab,asa:cnt?Math.round(as/cnt):0,aht:cnt?Math.round(ah/cnt):0,occupancy:cnt?Math.round(oc/cnt):0,scheduled:sc,onqueue:oq};
+    });
+  }
+  return day.queues[queue]||[];
+}
+
+function renderDaily(){
+  const q=document.getElementById('queueSel').value;
+  const data=getIntervalData(selectedDay,q);
+  const totR=data.reduce((s,r)=>s+r.received,0);
+  const totA=data.reduce((s,r)=>s+r.abandoned,0);
+  const avgASA=Math.round(data.filter(r=>r.received>0).reduce((s,r)=>s+r.asa,0)/Math.max(1,data.filter(r=>r.received>0).length));
+  const avgAHT=(data.filter(r=>r.received>0).reduce((s,r)=>s+r.aht,0)/Math.max(1,data.filter(r=>r.received>0).length)/60).toFixed(1);
+  const avgOcc=Math.round(data.reduce((s,r)=>s+r.occupancy,0)/data.length);
+  const totSch=data.reduce((s,r)=>s+r.scheduled,0);
+  const totOQ=data.reduce((s,r)=>s+r.onqueue,0);
+  const abn_pct=totR>0?((totA/totR)*100).toFixed(1):0;
+
+  document.getElementById('dailyCardTitle').textContent=(q==='ALL'?'All Queues':'Queue: '+q)+' · '+DY[selectedDay]?.label;
+  document.getElementById('dailyCardSub').textContent='30-minute intervals · '+SLOTS[0]+' – '+SLOTS[SLOTS.length-1];
+
+  const ks=document.getElementById('dailyKPIs');
+  ks.innerHTML=[
+    {l:'Calls Received',v:totR,c:'b'},{l:'Calls Abandoned',v:totA,c:'r'},
+    {l:'Abandonment %',v:abn_pct+'%',c:'r'},{l:'Avg ASA',v:avgASA+' sec',c:'c'},
+    {l:'Avg AHT',v:avgAHT+' min',c:'y'},{l:'Avg Occupancy',v:avgOcc+'%',c:'p'},
+    {l:'Scheduled Staff',v:totSch,c:'g'},
+  ].map(k=>`<div class="dkpi"><div class="dkpi-l">${k.l}</div><div class="dkpi-v" style="color:var(--${k.c==='b'?'acl':k.c==='r'?'rdl':k.c==='c'?'cyl':k.c==='y'?'ywl':k.c==='p'?'pul':'grl'});">${k.v}</div></div>`).join('');
+
+  if(dailyView==='table'){
+    let h='<div class="intraday-wrap"><table class="tbl intraday-tbl"><thead><tr><th>Interval</th><th class="int-cell">Received</th><th class="int-cell">Abandoned</th><th class="int-cell">Abn %</th><th class="int-cell">ASA (sec)</th><th class="int-cell">AHT (min)</th><th class="int-cell">Occupancy</th><th class="int-cell">Scheduled</th><th class="int-cell">On Queue</th><th class="int-cell">Adherence</th></tr></thead><tbody>';
+    data.forEach((r,i)=>{
+      const isPeak=[4,5,6,7,8,9,14,15,16,17,18].includes(i);
+      const aP=r.received>0?((r.abandoned/r.received)*100).toFixed(0):0;
+      const aht=(r.aht/60).toFixed(1);
+      const adh=r.scheduled>0?((r.onqueue/r.scheduled)*100).toFixed(0):100;
+      const adhC=adh>=90?'heat-g':adh>=75?'heat-y':'heat-r';
+      const asaC=r.asa<=20?'heat-g':r.asa<=30?'heat-y':'heat-r';
+      const occC=r.occupancy>=70&&r.occupancy<=80?'heat-g':r.occupancy<60?'heat-y':'heat-r';
+      h+=`<tr${isPeak?' class="int-peak"':''}>
+        <td style="font-family:var(--mono);font-size:10px;">${SLOTS[i]}</td>
+        <td class="int-cell">${r.received}</td>
+        <td class="int-cell ${aP>8?'heat-r':aP>5?'heat-y':'heat-g'}">${r.abandoned}</td>
+        <td class="int-cell ${aP>8?'heat-r':aP>5?'heat-y':'heat-g'}">${aP}%</td>
+        <td class="int-cell ${asaC}">${r.asa}</td>
+        <td class="int-cell ${r.aht>300?'heat-r':r.aht>270?'heat-y':'heat-g'}">${aht}</td>
+        <td class="int-cell ${occC}">${r.occupancy}%</td>
+        <td class="int-cell">${r.scheduled}</td>
+        <td class="int-cell">${r.onqueue}</td>
+        <td class="int-cell ${adhC}">${adh}%</td>
+      </tr>`;
+    });
+    document.getElementById('dailyView').innerHTML=h+'</tbody></table></div>';
+  } else {
+    document.getElementById('dailyView').innerHTML='<canvas id="c-daily" height="80"></canvas>';
+    mkC('c-daily',{type:'bar',data:{labels:SLOTS,datasets:[
+      {label:'Received',data:data.map(r=>r.received),backgroundColor:h2r(P.b,.7),borderRadius:3,yAxisID:'y'},
+      {label:'Abandoned',data:data.map(r=>r.abandoned),backgroundColor:h2r(P.r,.7),borderRadius:3,yAxisID:'y'},
+      {type:'line',label:'Occupancy %',data:data.map(r=>r.occupancy),borderColor:P.y,pointRadius:2,fill:false,tension:.4,yAxisID:'y2'},
+      {type:'line',label:'On Queue',data:data.map(r=>r.onqueue),borderColor:P.g,pointRadius:2,fill:false,tension:.4,yAxisID:'y2'},
+    ]},options:{responsive:true,interaction:{mode:'index'},plugins:{legend:{position:'top',labels:{boxWidth:10,padding:8}}},
+      scales:{x:{grid:{display:false},ticks:{maxRotation:45,font:{size:9}}},
+        y:{grid:{color:'rgba(255,255,255,.03)'},title:{display:true,text:'Calls',color:'#64748B'}},
+        y2:{position:'right',grid:{display:false},title:{display:true,text:'%  /  Staff',color:'#64748B'},max:100}
+      }}});
+  }
+}
+
+/* ══════════════════════════════════════════
+   COMPARISON PAGE
+══════════════════════════════════════════ */
+let compType='monthly';
+const COMP_METRICS=['calls','sla','aht','tickets'];
+const COMP_LABELS={calls:'Call Volume',sla:'SLA %',aht:'Avg Handle Time',tickets:'Tickets Closed'};
+let activeMetrics=new Set(['calls','sla','aht','tickets']);
+
+function buildMetricPicks(){
+  const c=document.getElementById('metricPicks');
+  COMP_METRICS.forEach(m=>{
+    const b=document.createElement('button');
+    b.className='metric-btn active'; b.textContent=COMP_LABELS[m]; b.dataset.metric=m;
+    b.onclick=()=>{
+      if(activeMetrics.has(m)){if(activeMetrics.size<=1)return;activeMetrics.delete(m);b.classList.remove('active');}
+      else{activeMetrics.add(m);b.classList.add('active');}
+      renderComparison();
+    };
+    c.appendChild(b);
+  });
+}
+
+function setCompType(t,btn){
+  compType=t;
+  document.querySelectorAll('.comp-tab').forEach(x=>x.classList.remove('active'));
+  btn.classList.add('active');
+  renderComparison();
+}
+
+function renderComparison(){
+  const D=compType==='monthly'?SD.MONTHLY:compType==='quarterly'?SD.QUARTERLY:SD.ANNUAL;
+  const labs=D.labels;
+  const datasets={
+    calls:{data:D.calls,color:P.b},
+    sla:{data:D.sla,color:P.c},
+    aht:{data:D.aht||D.aht,color:P.y},
+    tickets:{data:D.tickets_cl||D.tickets,color:P.g}
+  };
+  const opts={responsive:true,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(255,255,255,.03)'}}}};
+
+  ['calls','sla','aht','tickets'].forEach((m,i)=>{
+    const d=datasets[m];
+    mkC('c-comp'+(i+1),{
+      type:m==='sla'||m==='aht'?'line':'bar',
+      data:{labels:labs,datasets:[{label:COMP_LABELS[m],data:d.data,
+        borderColor:d.color,backgroundColor:h2r(d.color,.65),
+        fill:m==='sla'||m==='aht',tension:.4,borderRadius:4,pointRadius:4,pointBackgroundColor:d.color}]},
+      options:{...opts,plugins:{legend:{display:true,position:'top',labels:{boxWidth:8}}}}
+    });
+    set('comp-t'+(i+1),COMP_LABELS[m]+' · '+compType.charAt(0).toUpperCase()+compType.slice(1));
+  });
+
+  // Table
+  let h='<table class="tbl"><thead><tr><th>Period</th><th>Calls</th><th>SLA %</th><th>AHT (min)</th><th>Tickets Closed</th>';
+  if(compType!=='annual')h+='<th>Abandon %</th>';
+  h+='</tr></thead><tbody>';
+  labs.forEach((lb,i)=>{
+    const sc=D.sla[i]>=85?'pg':D.sla[i]>=80?'py':'pr';
+    h+=`<tr><td>${lb}</td><td>${D.calls[i].toLocaleString()}</td><td><span class="pill ${sc}">${D.sla[i]}%</span></td><td>${(D.aht||D.aht)[i]}</td><td>${(D.tickets_cl||D.tickets)[i].toLocaleString()}</td>`;
+    if(compType!=='annual')h+=`<td>${(D.abandon||D.abandon_pct||['-'])[i]||'-'}%</td>`;
+    h+='</tr>';
+  });
+  document.getElementById('compTable').innerHTML=h+'</tbody></table>';
+}
+
+/* ══════════════════════════════════════════
+   ONEDRIVE INTEGRATION (MSAL stub)
+══════════════════════════════════════════ */
+function oneDriveConnect(){
+  const clientId=document.getElementById('od-client').value.trim();
+  const tenant=document.getElementById('od-tenant').value.trim();
+  const folder=document.getElementById('od-folder').value.trim();
+  const st=document.getElementById('od-status');
+  if(!clientId||!tenant){st.textContent='⚠ Please enter Client ID and Tenant ID.';st.style.color='var(--ywl)';return;}
+  st.textContent='⏳ Initializing MSAL... (requires msal-browser.js in production)';
+  st.style.color='var(--cyl)';
+  // In production: load @azure/msal-browser, then call loginPopup() → acquireTokenSilent() → call MS Graph /me/drive/root:/{folder}:/children
+  // For now, guide user:
+  setTimeout(()=>{
+    st.innerHTML=`✔ Configuration saved. To enable full auto-sync, host this dashboard and add:<br><code style="font-family:var(--mono);color:var(--cyl);">&lt;script src="https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js"&gt;&lt;/script&gt;</code><br>to your index.html. See the CSV Guide for folder structure.`;
+    st.style.color='var(--grl)';
+    SD.CONFIG.oneDriveClientId=clientId;
+    SD.CONFIG.oneDriveTenantId=tenant;
+    localStorage.setItem('sd_od_config',JSON.stringify({clientId,tenant,folder}));
+    toast('✔ OneDrive config saved');
+    closeModal('m-onedrive');
+  },1200);
+}
+
+/* ── DRAG & DROP ── */
+function doDragOver(e,el){e.preventDefault();el.classList.add('dragover');}
+function doDragLeave(el){el.classList.remove('dragover');}
+function doDrop(e,type){
+  e.preventDefault();e.currentTarget.classList.remove('dragover');
+  const f=e.dataTransfer.files[0];if(!f)return;
+  const r=new FileReader();r.onload=ev=>parseCSV(ev.target.result,type,f.name);r.readAsText(f);
+}
+function handleFile(inp,type){
+  const f=inp.files[0];if(!f)return;
+  const r=new FileReader();r.onload=e=>parseCSV(e.target.result,type,f.name);r.readAsText(f);
+}
+
+function colFind(headers,keys){
+  for(const k of keys){const i=headers.findIndex(h=>h.toLowerCase().includes(k.toLowerCase()));if(i>=0)return i;}return-1;
+}
+
+function parseCSV(text,type,fname){
+  const res=Papa.parse(text,{header:true,skipEmptyLines:true,dynamicTyping:true});
+  const rows=res.data;if(!rows.length){toast('No data in '+fname,'e');return;}
+  const h=Object.keys(rows[0]);
+  const sum=(arr,i)=>i<0?0:arr.reduce((s,r)=>{const v=parseFloat(Object.values(r)[i]||0);return s+(isNaN(v)?0:v);},0);
+  const avg=(arr,i,nonZero=false)=>{const vals=arr.map(r=>parseFloat(Object.values(r)[i]||0)).filter(v=>!nonZero||v>0);return vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length):0;};
+
+  if(type==='genesys'){
+    const iO=colFind(h,['offered','received','calls offered']);
+    const iA=colFind(h,['answered','handled']);
+    const iAb=colFind(h,['abandon']);
+    const iAHT=colFind(h,['aht','handle time']);
+    const iSLA=colFind(h,['sla','service level']);
+    const iASA=colFind(h,['asa','speed of answer']);
+    const iOc=colFind(h,['occupan']);
+    if(iO>=0)G.calls=Math.round(sum(rows,iO));
+    if(iA>=0)G.answered=Math.round(sum(rows,iA));
+    if(iAb>=0)G.abandoned=Math.round(sum(rows,iAb));
+    if(iAHT>=0)G.aht=parseFloat((avg(rows,iAHT,true)/60).toFixed(1));
+    if(iSLA>=0)G.sla=parseFloat(avg(rows,iSLA,true).toFixed(1));
+    if(iASA>=0)G.asa=Math.round(avg(rows,iASA,true));
+    if(iOc>=0)G.occupancy=Math.round(avg(rows,iOc,true));
+    if(G.calls>0)G.abandon_pct=parseFloat(((G.abandoned/G.calls)*100).toFixed(1));
+    setDropSt('st-genesys','✔ '+fname,'ok');
+    toast('✔ Genesys data loaded');refresh();
+  }
+  if(type==='g-states'){
+    const iS=colFind(h,['state','status','presence','reason']);
+    const iD=colFind(h,['duration','minutes','time','mins']);
+    if(iS>=0&&iD>=0){
+      const agg={};
+      rows.forEach(r=>{const s=String(Object.values(r)[iS]||'Unknown').trim();const d=parseFloat(Object.values(r)[iD]||0);agg[s]=(agg[s]||0)+(isNaN(d)?0:d);});
+      G.states.labels=Object.keys(agg);G.states.data=Object.values(agg).map(v=>Math.round(v));
+    }
+    setDropSt('st-gstates','✔ '+fname,'ok');toast('✔ Agent states loaded');refresh();
+  }
+  if(type==='g-intraday'){
+    // Map intraday CSV to DY structure
+    const iDt=colFind(h,['date']);
+    const iQ=colFind(h,['queue']);
+    const iInt=colFind(h,['interval','time','slot']);
+    const iR=colFind(h,['received','offered']);
+    const iAb=colFind(h,['abandon']);
+    const iASA=colFind(h,['asa','speed']);
+    const iAHT=colFind(h,['aht','handle']);
+    const iOc=colFind(h,['occupan']);
+    const iSc=colFind(h,['scheduled','sched']);
+    const iOQ=colFind(h,['on.?queue','onqueue','on queue']);
+    rows.forEach(row=>{
+      const vals=Object.values(row);
+      const dt=iDt>=0?String(vals[iDt]).slice(0,10):Object.keys(DY)[0];
+      const q=iQ>=0?String(vals[iQ]).trim():'ALL';
+      const slot=iInt>=0?String(vals[iInt]).slice(0,5):'07:00';
+      const si=SLOTS.indexOf(slot);if(si<0)return;
+      if(!DY[dt]){DY[dt]={label:dt,queues:{}};}
+      if(!DY[dt].queues[q])DY[dt].queues[q]=SLOTS.map(()=>({received:0,abandoned:0,asa:0,aht:0,occupancy:0,scheduled:0,onqueue:0}));
+      DY[dt].queues[q][si]={
+        received:iR>=0?parseInt(vals[iR]||0):0,
+        abandoned:iAb>=0?parseInt(vals[iAb]||0):0,
+        asa:iASA>=0?parseInt(vals[iASA]||0):0,
+        aht:iAHT>=0?parseInt(vals[iAHT]||0):0,
+        occupancy:iOc>=0?parseInt(vals[iOc]||0):0,
+        scheduled:iSc>=0?parseInt(vals[iSc]||0):0,
+        onqueue:iOQ>=0?parseInt(vals[iOQ]||0):0,
+      };
+    });
+    setDropSt('st-gintraday','✔ '+fname,'ok');toast('✔ Intraday data loaded');renderDaily();
+  }
+  if(type==='sysaid'){
+    const iSt=colFind(h,['status','state']);
+    const iRt=colFind(h,['resolution time','resol','time to close']);
+    const iCt=colFind(h,['category','type','classification']);
+    const iAr=colFind(h,['area','department','group','team']);
+    if(iSt>=0){
+      const op=rows.filter(r=>String(Object.values(r)[iSt]||'').toLowerCase().match(/open|new|pending/)).length;
+      const cl=rows.filter(r=>String(Object.values(r)[iSt]||'').toLowerCase().match(/closed|resolved|completed/)).length;
+      const ip=rows.filter(r=>String(Object.values(r)[iSt]||'').toLowerCase().match(/in progress|working|active/)).length;
+      S.opened=op+ip;S.closed=cl;S.inprog=ip;S.backlog=Math.max(0,op-ip);
+    }
+    if(iRt>=0){const v=rows.map(r=>parseFloat(Object.values(r)[iRt]||0)).filter(v=>v>0);if(v.length)S.resol=parseFloat((v.reduce((a,b)=>a+b,0)/v.length).toFixed(1));}
+    if(iCt>=0){const agg={};rows.forEach(r=>{const c=String(Object.values(r)[iCt]||'Other').trim();agg[c]=(agg[c]||0)+1;});const s=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,8);S.cats.labels=s.map(x=>x[0]);S.cats.data=s.map(x=>x[1]);}
+    if(iAr>=0){const agg={};rows.forEach(r=>{const a=String(Object.values(r)[iAr]||'Other').trim();agg[a]=(agg[a]||0)+1;});S.areas.labels=Object.keys(agg);S.areas.data=Object.values(agg);}
+    setDropSt('st-sysaid','✔ '+fname,'ok');toast('✔ SysAid data loaded');refresh();
+  }
+}
+function setDropSt(id,msg,cls){const e=document.getElementById(id);if(e){e.textContent=msg;e.className='drop-st '+cls;}}
+
+/* ── FULL REFRESH ── */
+function refresh(){
+  fillGenesys();fillSysaid();fillExecutive();buildGenesys();buildSysaid();
+}
+
+/* ── INIT ── */
+['genesys','sysaid','team','daily','executive','compare'].forEach(buildExecMsg);
+fillGenesys();fillSysaid();fillExecutive();buildGenesys();buildSysaid();
+buildTeamList();setTimeout(()=>showProfile(1),50);
+buildDailyControls();renderDaily();
+buildMetricPicks();renderComparison();
+</script>
+</body>
+</html>
